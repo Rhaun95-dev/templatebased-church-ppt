@@ -102,7 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
   switchTab("hymn");
   syncThemeToggle();
   updateHymnStatus();
-  HymnLibrary.restoreIfGranted().then((ok) => ok && updateHymnStatus());
+  HymnLibrary.restoreIfGranted().then(() => updateHymnStatus());
   TemplateLibrary.restore().then(() => updateTemplateStatus());
   init().then(renderCfgSlots);
 });

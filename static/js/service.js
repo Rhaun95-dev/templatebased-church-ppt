@@ -169,6 +169,13 @@ async function chooseTemplateFile() {
 
 // 찬송가 폴더 상태를 설정 탭과 생성 탭 두 곳에 표시
 function updateHymnStatus(errorText) {
+  const accessState = HymnLibrary.accessState;
+  const connectBtns = [$("hymn-connect-btn"), $("cfg-hymn-connect-btn")];
+  const needsPerm = accessState === "NEEDS_PERMISSION";
+  connectBtns.forEach((btn) => {
+    if (btn) btn.style.display = needsPerm ? "" : "none";
+  });
+
   let text, color;
   if (errorText) {
     text = "❌ " + errorText;
@@ -178,24 +185,59 @@ function updateHymnStatus(errorText) {
     text = `✓ 📁 ${HymnLibrary.folderName || "선택한 폴더"} — 번호 인식 ${HymnLibrary.count}곡` +
       (extra > 0 ? ` (번호 없는 파일 ${extra}개 제외)` : "");
     color = "var(--success)";
+  } else if (needsPerm) {
+    text = `📁 ${HymnLibrary.folderName || "저장된 폴더"} — 권한이 필요해요 ([기존 폴더 연결]을 눌러주세요)`;
+    color = "var(--ink)";
   } else {
     text = !window.showDirectoryPicker && window.showOpenFilePicker
       ? "찬송가 파일을 선택하세요 (폴더 안 .pptx 파일을 전체 선택하면 다음부터 기억해요)"
-      : "찬송가 폴더가 선택되지 않았어요 (새로고침하면 다시 선택해야 해요)";
+      : "찬송가 폴더가 연결되지 않았어요 ([경로 변경]으로 폴더를 선택하세요)";
     color = "var(--muted)";
   }
   showAlertMessage("hymn-lib-status", text, color);
+  showAlertMessage("hymn-bar-status", text, color);
   const disp = $("cfg-hymn-folder-display");
-  if (disp) disp.value = HymnLibrary.ready ? HymnLibrary.folderName : "";
+  if (disp) disp.value = HymnLibrary.folderName || "";
 }
 
-// 브라우저 찬송가 폴더 선택
+// 저장된 찬송가 폴더 핸들 연결 (사용자 클릭 안에서 권한 1회 요청)
+async function connectHymnFolder() {
+  try {
+    showAlertMessage("hymn-lib-status", "폴더 연결 중...", "var(--ink)");
+    showAlertMessage("hymn-bar-status", "폴더 연결 중...", "var(--ink)");
+    const ok = await HymnLibrary.connect();
+    if (!ok) {
+      updateHymnStatus(
+        HymnLibrary.accessState === "NO_HANDLE"
+          ? "저장된 폴더를 찾을 수 없어요. [경로 변경]으로 다시 선택해주세요"
+          : null,
+      );
+      return;
+    }
+    updateHymnStatus(HymnLibrary.ready ? null : "이 폴더에서 '번호_제목.pptx' 파일을 찾지 못했어요");
+  } catch (e) {
+    if (e.name === "NotFoundError") {
+      updateHymnStatus("폴더가 이동되거나 삭제됐어요. [경로 변경]으로 다시 선택해주세요");
+    } else if (e.name !== "AbortError") {
+      updateHymnStatus(e.message);
+    } else {
+      updateHymnStatus();
+    }
+  }
+}
+
+// 브라우저 찬송가 폴더 선택 (경로 변경 시 기존 핸들 덮어쓰기)
 async function chooseHymnFolder() {
   try {
     await HymnLibrary.pickFolder(() => {
       showAlertMessage("hymn-lib-status", "폴더 읽는 중...", "var(--ink)");
+      showAlertMessage("hymn-bar-status", "폴더 읽는 중...", "var(--ink)");
     });
-    updateHymnStatus(HymnLibrary.ready ? null : "이 폴더에서 '번호_제목.pptx' 파일을 찾지 못했어요");
+    updateHymnStatus(
+      HymnLibrary.ready || HymnLibrary.accessState === "NO_HANDLE"
+        ? null
+        : "이 폴더에서 '번호_제목.pptx' 파일을 찾지 못했어요",
+    );
   } catch (e) {
     if (e.name !== "AbortError") updateHymnStatus(e.message);
   }
@@ -717,6 +759,27 @@ function autoPreviewChoir() {
 // 통합 고기능 PPT 생성 요청 처리
 async function generatePPT() {
   // 설정 탭에서 고른 템플릿 파일 (권한 확인이 필요할 수 있어 클릭 직후에 읽는다)
+  // 찬송가 번호 슬롯이 있는데 폴더 권한이 필요하면 생성 클릭 직후 1회만 권한 요청
+  const needsHymnFolder = state.genSlots.some(
+    (s) => !s.skip && s.hymn_number && !s.upload_file,
+  );
+  if (needsHymnFolder && HymnLibrary.accessState === "NEEDS_PERMISSION") {
+    try {
+      const ok = await HymnLibrary.connect();
+      updateHymnStatus();
+      if (!ok) {
+        showAlert("generate-alert", "찬송가 폴더 연결 권한이 필요해요", "error");
+        return;
+      }
+    } catch (e) {
+      updateHymnStatus(e.name === "NotFoundError" ? "폴더가 이동되거나 삭제됐어요. [경로 변경]으로 다시 선택해주세요" : null);
+      if (e.name !== "AbortError") {
+        showAlert("generate-alert", "찬송가 폴더를 연결하지 못했어요: " + e.message, "error");
+      }
+      return;
+    }
+  }
+
   let templateFile = null;
   try {
     templateFile = await TemplateLibrary.getFile();

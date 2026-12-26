@@ -99,6 +99,33 @@
             각 슬롯마다 찬송가 번호를 입력하세요. 스킵하면 해당 위치는
             건너뜁니다.
           </p>
+          <div
+            id="hymn-folder-bar"
+            class="mb-3.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface px-3.5 py-2.5"
+          >
+            <span id="hymn-bar-status" class="text-xs text-muted">
+              찬송가 폴더가 연결되지 않았어요
+            </span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                id="hymn-connect-btn"
+                type="button"
+                class="btn btn-outline btn-sm"
+                style="display: none"
+                onclick="connectHymnFolder()"
+              >
+                기존 폴더 연결
+              </button>
+              <button
+                id="hymn-change-btn"
+                type="button"
+                class="btn btn-outline btn-sm"
+                onclick="chooseHymnFolder()"
+              >
+                경로 변경
+              </button>
+            </div>
+          </div>
           <div class="slot-list" id="slot-list"></div>
           <div class="add-slot-row">
             <div class="min-w-[180px] flex-1">
@@ -384,10 +411,20 @@
                 placeholder="선택된 폴더 없음"
               />
               <button
+                id="cfg-hymn-connect-btn"
+                type="button"
+                class="btn btn-outline btn-sm"
+                style="display: none"
+                onclick="connectHymnFolder()"
+              >
+                기존 폴더 연결
+              </button>
+              <button
+                type="button"
                 class="btn btn-outline btn-sm"
                 onclick="chooseHymnFolder()"
               >
-                📁 찬송가 폴더 선택
+                경로 변경
               </button>
             </div>
             <div class="path-status" id="hymn-lib-status"></div>
@@ -570,6 +607,7 @@
     </div>
 
     <script defer src="/static/js/api.js?v={{ asset_v }}"></script>
+    <script defer src="/static/js/folder-access.js?v={{ asset_v }}"></script>
     <script defer src="/static/js/hymn-library.js?v={{ asset_v }}"></script>
     <script defer src="/static/js/template-library.js?v={{ asset_v }}"></script>
     <script defer src="/static/js/service.js?v={{ asset_v }}"></script>
